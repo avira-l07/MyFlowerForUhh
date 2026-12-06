@@ -271,14 +271,15 @@ export function createSwirlRibbons(rng, densityScale = 1.0) {
 }
 
 /**
- * Glowing concentric ground ripple rings around the roots.
+ * Glowing spiral & concentric ground ripple rings around the base from which the plant grows directly.
  */
 export function createGroundRings(base, rng, densityScale = 1.0) {
   const rings = [
-    { rx: 1.45, rz: 0.44, count: 160, ringIdx: 0 },
-    { rx: 2.05, rz: 0.62, count: 210, ringIdx: 1 },
-    { rx: 2.7, rz: 0.82, count: 240, ringIdx: 2 },
-    { rx: 3.35, rz: 1.02, count: 220, ringIdx: 3 },
+    { rx: 0.75, rz: 0.24, count: 120, ringIdx: 0 },
+    { rx: 1.35, rz: 0.42, count: 170, ringIdx: 1 },
+    { rx: 2.0, rz: 0.62, count: 220, ringIdx: 2 },
+    { rx: 2.68, rz: 0.82, count: 240, ringIdx: 3 },
+    { rx: 3.35, rz: 1.02, count: 220, ringIdx: 4 },
   ];
 
   const positions = [];
@@ -286,30 +287,59 @@ export function createGroundRings(base, rng, densityScale = 1.0) {
   const seeds = [];
   const sizes = [];
   const ringIds = [];
+  const ringNorms = [];
 
-  const violet = new THREE.Color('#a83fd6');
-  const pale = new THREE.Color('#f1c8ff');
-  const gold = new THREE.Color('#f7d87c');
+  const violet = new THREE.Color('#b64de6');
+  const pale = new THREE.Color('#f3cbff');
+  const gold = new THREE.Color('#fae08c');
 
+  // Concentric rings
   for (const ring of rings) {
-    const n = Math.max(80, Math.round(ring.count * densityScale));
+    const n = Math.max(70, Math.round(ring.count * densityScale));
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + (rng() - 0.5) * 0.04;
-      const radialJitter = (rng() - 0.5) * 0.07;
+      const radialJitter = (rng() - 0.5) * 0.06;
       const x = base.x + Math.cos(a) * (ring.rx + radialJitter);
       const z = base.z + Math.sin(a) * (ring.rz + radialJitter * 0.35);
-      const y = base.y - 0.24 + (rng() - 0.5) * 0.03;
+      const y = base.y - 0.14 + (rng() - 0.5) * 0.025;
 
       positions.push(x, y, z);
       seeds.push(rng() * 100);
       ringIds.push(ring.ringIdx);
+      ringNorms.push(ring.ringIdx / 4.0);
 
       const c =
-        ring.ringIdx === 0 && rng() < 0.35
+        ring.ringIdx <= 1 && rng() < 0.4
           ? gold.clone()
-          : violet.clone().lerp(pale, rng() * 0.65);
+          : violet.clone().lerp(pale, rng() * 0.68);
       colors.push(c.r, c.g, c.b);
-      sizes.push(rng() < 0.16 ? 2.1 + rng() * 1.1 : 1.0 + rng() * 0.9);
+      sizes.push(rng() < 0.18 ? 2.1 + rng() * 1.1 : 1.0 + rng() * 0.9);
+    }
+  }
+
+  // Twin luminous spiral arms unwinding outward from the stem base
+  const spiralCount = Math.max(180, Math.round(320 * densityScale));
+  for (let arm = 0; arm < 2; arm++) {
+    for (let i = 0; i < spiralCount; i++) {
+      const t = i / spiralCount;
+      const angle = arm * Math.PI + t * Math.PI * 4.5 + (rng() - 0.5) * 0.08;
+      const rx = 0.12 + t * 3.1 + (rng() - 0.5) * 0.06;
+      const rz = rx * 0.31;
+      const x = base.x + Math.cos(angle) * rx;
+      const z = base.z + Math.sin(angle) * rz;
+      const y = base.y - 0.13 + (1 - t) * 0.04 + (rng() - 0.5) * 0.02;
+
+      positions.push(x, y, z);
+      seeds.push(rng() * 100);
+      ringIds.push(t * 4.0);
+      ringNorms.push(t);
+
+      const c =
+        t < 0.35 || rng() < 0.35
+          ? gold.clone().lerp(pale, rng() * 0.4)
+          : violet.clone().lerp(pale, rng() * 0.75);
+      colors.push(c.r, c.g, c.b);
+      sizes.push(rng() < 0.2 ? 2.2 + rng() * 1.2 : 1.05 + rng() * 0.9);
     }
   }
 
@@ -319,38 +349,43 @@ export function createGroundRings(base, rng, densityScale = 1.0) {
   geometry.setAttribute('aSeed', new THREE.Float32BufferAttribute(seeds, 1));
   geometry.setAttribute('aSize', new THREE.Float32BufferAttribute(sizes, 1));
   geometry.setAttribute('aRingId', new THREE.Float32BufferAttribute(ringIds, 1));
+  geometry.setAttribute('aRingNorm', new THREE.Float32BufferAttribute(ringNorms, 1));
 
   const material = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
       uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
       uViewScale: { value: window.innerHeight / 680 },
-      uVisibility: { value: 0 },
+      uGrowth: { value: 0 },
+      uVisibility: { value: 1 },
     },
     vertexShader: /* glsl */ `
       attribute float aSeed;
       attribute float aSize;
       attribute float aRingId;
+      attribute float aRingNorm;
 
       uniform float uTime;
       uniform float uPixelRatio;
       uniform float uViewScale;
+      uniform float uGrowth;
       uniform float uVisibility;
 
       varying vec3 vColor;
       varying float vAlpha;
 
       void main() {
-        float pulse = 0.5 + 0.5 * sin(uTime * 1.4 - aRingId * 1.15);
-        float shimmer = 0.65 + 0.35 * sin(uTime * 2.5 + aSeed * 1.3);
-        float outerFade = 1.0 - aRingId * 0.18;
+        float growVis = smoothstep(aRingNorm - 0.18, aRingNorm + 0.04, uGrowth);
+        float pulse = 0.5 + 0.5 * sin(uTime * 1.6 - aRingId * 1.15);
+        float shimmer = 0.65 + 0.35 * sin(uTime * 2.8 + aSeed * 1.3);
+        float outerFade = 1.0 - aRingNorm * 0.48;
 
-        vColor = color * (0.95 + pulse * 0.55);
-        vAlpha = (0.22 + 0.45 * pulse) * shimmer * outerFade * uVisibility;
+        vColor = color * (1.0 + pulse * 0.65);
+        vAlpha = (0.28 + 0.5 * pulse) * shimmer * outerFade * growVis * uVisibility;
 
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         float distCam = max(-mvPosition.z, 1.0);
-        gl_PointSize = clamp(aSize * uPixelRatio * uViewScale * (10.4 / distCam), 0.0, 9.0);
+        gl_PointSize = clamp(aSize * growVis * uPixelRatio * uViewScale * (10.4 / distCam), 0.0, 9.5);
         if (vAlpha < 0.01) gl_PointSize = 0.0;
         gl_Position = projectionMatrix * mvPosition;
       }
@@ -499,4 +534,164 @@ export function createDriftingPetals(rng, densityScale = 1.0) {
       }
     },
   };
+}
+
+/**
+ * Left-side enchanted galaxy swirl (upper-left) and rising golden-lavender stardust curve.
+ */
+export function createLeftEnchantedAura(rng, densityScale = 1.0) {
+  const positions = [];
+  const colors = [];
+  const sizes = [];
+  const seeds = [];
+  const kinds = []; // 0 = galaxy arm, 1 = rising stardust stream
+  const tVals = [];
+
+  const violet = new THREE.Color('#b652d8');
+  const lilac = new THREE.Color('#efd0ff');
+  const gold = new THREE.Color('#fae294');
+  const rose = new THREE.Color('#e084d4');
+
+  // 1. Upper-left miniature spiral galaxy
+  const galaxyCenter = new THREE.Vector3(-4.15, 2.75, -0.9);
+  const galaxyCount = Math.max(180, Math.round(360 * densityScale));
+  for (let i = 0; i < galaxyCount; i++) {
+    const r = Math.pow(rng(), 1.35) * 1.15;
+    const arm = i % 2;
+    const angle = arm * Math.PI + r * 3.4 + (rng() - 0.5) * (0.55 + r * 0.45);
+    const lx = Math.cos(angle) * r;
+    const ly = Math.sin(angle) * r * 0.52;
+    // Tilt galaxy slightly diagonally
+    const tilt = -0.32;
+    const rx = lx * Math.cos(tilt) - ly * Math.sin(tilt);
+    const ry = lx * Math.sin(tilt) + ly * Math.cos(tilt);
+
+    positions.push(
+      galaxyCenter.x + rx,
+      galaxyCenter.y + ry,
+      galaxyCenter.z + (rng() - 0.5) * 0.22
+    );
+
+    const coreWeight = 1.0 - Math.min(1, r / 0.6);
+    const c =
+      coreWeight > 0.45 || rng() < 0.22
+        ? gold.clone().lerp(lilac, rng() * 0.45)
+        : violet.clone().lerp(rose, rng());
+    colors.push(c.r, c.g, c.b);
+    sizes.push(coreWeight > 0.5 ? 1.8 + rng() * 1.6 : 0.8 + rng() * 1.1);
+    seeds.push(rng() * 100);
+    kinds.push(0);
+    tVals.push(r);
+  }
+
+  // 2. Sweeping S-curve stardust stream rising from bottom-left ferns up toward the galaxy
+  const dustCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-5.15, -2.9, -0.35),
+    new THREE.Vector3(-3.35, -1.65, -0.25),
+    new THREE.Vector3(-2.65, -0.15, -0.2),
+    new THREE.Vector3(-3.75, 1.35, -0.45),
+    new THREE.Vector3(-4.2, 2.55, -0.8),
+  ]);
+  const streamCount = Math.max(220, Math.round(420 * densityScale));
+  for (let i = 0; i < streamCount; i++) {
+    const t = rng();
+    const pt = dustCurve.getPoint(t);
+    const spread = 0.14 + Math.sin(t * Math.PI) * 0.24;
+    positions.push(
+      pt.x + (rng() - 0.5) * spread * 1.6,
+      pt.y + (rng() - 0.5) * spread,
+      pt.z + (rng() - 0.5) * 0.25
+    );
+
+    const c =
+      rng() < 0.55
+        ? gold.clone().lerp(lilac, rng() * 0.4)
+        : lilac.clone().lerp(violet, rng() * 0.65);
+    colors.push(c.r, c.g, c.b);
+    sizes.push(rng() < 0.18 ? 2.1 + rng() * 1.4 : 0.85 + rng() * 1.15);
+    seeds.push(rng() * 100);
+    kinds.push(1);
+    tVals.push(t);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('aSize', new THREE.Float32BufferAttribute(sizes, 1));
+  geometry.setAttribute('aSeed', new THREE.Float32BufferAttribute(seeds, 1));
+  geometry.setAttribute('aKind', new THREE.Float32BufferAttribute(kinds, 1));
+  geometry.setAttribute('aT', new THREE.Float32BufferAttribute(tVals, 1));
+
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+      uViewScale: { value: window.innerHeight / 680 },
+      uVisibility: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      attribute float aSize;
+      attribute float aSeed;
+      attribute float aKind;
+      attribute float aT;
+
+      uniform float uTime;
+      uniform float uPixelRatio;
+      uniform float uViewScale;
+      uniform float uVisibility;
+
+      varying vec3 vColor;
+      varying float vAlpha;
+
+      void main() {
+        vec3 pos = position;
+        float twinkle = 0.55 + 0.45 * sin(uTime * 2.6 + aSeed * 1.7);
+
+        if (aKind < 0.5) {
+          // Gentle continuous swirl around upper-left galaxy center
+          vec2 rel = pos.xy - vec2(-4.15, 2.75);
+          float ang = uTime * 0.18 * (1.2 - min(aT, 1.0) * 0.55);
+          float c = cos(ang);
+          float s = sin(ang);
+          pos.xy = vec2(-4.15, 2.75) + vec2(rel.x * c - rel.y * s, rel.x * s + rel.y * c);
+        } else {
+          // Rising stardust shimmer & gentle upward wave
+          pos.x += sin(uTime * 1.15 + aSeed * 0.4 + aT * 4.5) * 0.07;
+          pos.y += cos(uTime * 0.95 + aSeed * 0.3) * 0.055;
+        }
+
+        float pulse = aKind > 0.5 ? (0.45 + 0.65 * exp(-pow(fract(uTime * 0.24 - aT) * 3.2, 2.0))) : 0.9;
+        vColor = color * (1.05 + pulse * 0.45);
+        vAlpha = twinkle * pulse * uVisibility * 0.85;
+
+        vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+        float distCam = max(-mvPosition.z, 1.0);
+        gl_PointSize = clamp(aSize * uPixelRatio * uViewScale * (10.4 / distCam), 0.0, 9.5);
+        if (vAlpha < 0.02) gl_PointSize = 0.0;
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec3 vColor;
+      varying float vAlpha;
+
+      void main() {
+        vec2 uv = gl_PointCoord - vec2(0.5);
+        float d = length(uv);
+        if (d > 0.5) discard;
+        float glow = exp(-d * d * 14.0);
+        float alpha = smoothstep(0.5, 0.08, d) * vAlpha;
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(vColor * (1.15 + glow * 0.6), alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    vertexColors: true,
+    blending: THREE.AdditiveBlending,
+  });
+
+  const points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  return { points, material };
 }

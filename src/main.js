@@ -11,7 +11,6 @@ import {
   createLilyFlower,
   createBud,
   createWiltedLily,
-  createRoots,
   createGround,
   createStemsAndLeaves,
 } from './geometry.js';
@@ -59,8 +58,8 @@ function initRenderer() {
 }
 
 function getFrameOffsetX() {
-  const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
-  return aspect > 1.28 ? 1.15 : 0.0;
+  // Centered between the left enchanted botanical quote and the right filigree quote
+  return 0.0;
 }
 
 function initCamera() {
@@ -268,11 +267,11 @@ function buildBouquet(scene, densityScale) {
     };
   });
 
-  // Build ground mound, roots, stems, leaves, green bud, and wilted flower in shared plant group
+  // Build ground mound, stems, leaves, green bud, and wilted flower in shared plant group
+  // (stems emerge directly from the glowing ground spirals without downward hanging roots)
   const plantCollector = new PointCollector(densityScale);
 
   createGround(anchors.base, plantCollector, rng);
-  createRoots(anchors.base, plantCollector, rng);
   createStemsAndLeaves(anchors, plantCollector, rng);
 
   createBud(
@@ -429,6 +428,32 @@ function handleResize(camera, renderer, composer, bloomPass, bouquet) {
   bouquet.cursorHalo.material.uniforms.uViewScale.value = h / 680;
 }
 
+const LEFT_QUOTE_TEXT =
+  'Sometimes the smallest step in the right direction ends up being the biggest step of your life.';
+
+const HIDDEN_QUOTE_TEXT =
+  "Never stop growing just because life gets difficult. Even the most beautiful flowers take time to bloom, and even the strongest roots grow through darkness. Be patient with yourself, believe in your journey, and never let temporary struggles make you question your worth. There will be days when you feel lost, moments when everything seems heavy, and times when you forget how special you are. But through every high and low, remember that you don't have to face everything alone. I'll always be by your side, not only in your happiest moments to celebrate your smile, but also at your lowest when you need someone to hold you together. I'll cheer for your success, support your dreams, listen to your silence, and remind you of your strength whenever you forget it. No matter how far life takes you or how difficult the journey becomes, I'll always be here, rooting for you. Keep blooming, keep smiling, and never forget that you are loved, valued, and never alone.";
+
+const HIDDEN_ACCENTS = new Set([
+  'growing',
+  'bloom,',
+  'strongest',
+  'patient',
+  'worth.',
+  'special',
+  'side,',
+  'smile,',
+  'together.',
+  'dreams,',
+  'strength',
+  'rooting',
+  'blooming,',
+  'smiling,',
+  'loved,',
+  'valued,',
+  'alone.',
+]);
+
 const QUOTE_TEXT =
   'I just wanted to take a moment to remind you how incredible you are and how grateful I am to have you in my life. No matter what you’re facing right now or how chaotic things get, never forget how strong, capable, and resilient you truly are. You bring so much warmth, laughter, and positivity into my world, and you deserve every ounce of happiness and success coming your way. Keep pushing forward, trust your journey, and know that I am always in your corner cheering you on—today and always';
 
@@ -448,9 +473,75 @@ const QUOTE_ACCENTS = new Set([
 ]);
 
 function setupQuoteAnimation() {
+  const leftTextEl = document.getElementById('left-quote-text');
+  const butterfliesEl = document.getElementById('left-butterflies');
   const textEl = document.getElementById('quote-text');
   const sparklesEl = document.getElementById('quote-sparkles');
-  if (!textEl || !sparklesEl) return () => {};
+  const hiddenTextEl = document.getElementById('hidden-quote-text');
+  const hiddenSparklesEl = document.getElementById('hidden-quote-sparkles');
+
+  const renderLeftWords = () => {
+    if (!leftTextEl) return;
+    leftTextEl.innerHTML = '';
+    const words = LEFT_QUOTE_TEXT.split(' ');
+    words.forEach((word, idx) => {
+      const span = document.createElement('span');
+      span.className = 'quote-word';
+      span.textContent = word;
+      span.style.animationDelay = `${0.5 + idx * 0.085}s`;
+      leftTextEl.appendChild(span);
+      if (idx < words.length - 1) {
+        leftTextEl.appendChild(document.createTextNode(' '));
+      }
+    });
+  };
+
+  const renderButterflies = () => {
+    if (!butterfliesEl) return;
+    butterfliesEl.innerHTML = '';
+    const specs = [
+      { top: '26%', left: '16%', size: 22, rot: -14, flap: 0.48, drift: 6.4, delay: 0.2 },
+      { top: '16%', left: '56%', size: 16, rot: 12, flap: 0.42, drift: 7.2, delay: 1.1 },
+      { top: '53%', left: '66%', size: 24, rot: -10, flap: 0.56, drift: 6.8, delay: 0.7 },
+      { top: '60%', left: '22%', size: 17, rot: 16, flap: 0.46, drift: 7.6, delay: 1.5 },
+      { top: '76%', left: '42%', size: 15, rot: -18, flap: 0.44, drift: 6.1, delay: 0.9 },
+    ];
+    specs.forEach((b, i) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'butterfly-wrap';
+      wrap.style.top = b.top;
+      wrap.style.left = b.left;
+      wrap.style.width = `${b.size}px`;
+      wrap.style.height = `${b.size}px`;
+      wrap.style.setProperty('--rot', `${b.rot}deg`);
+      wrap.style.setProperty('--flap', `${b.flap}s`);
+      wrap.style.setProperty('--driftDur', `${b.drift}s`);
+      wrap.style.setProperty('--delay', `${b.delay}s`);
+      wrap.style.setProperty('--appear', `${0.8 + i * 0.25}s`);
+
+      const isGold = i % 2 === 1;
+      const fillTop = isGold ? '#f7dc96' : '#f1d6ff';
+      const fillBot = isGold ? '#c98842' : '#9c62d8';
+      wrap.innerHTML = `
+        <svg viewBox="0 0 40 40" width="100%" height="100%" fill="none">
+          <g class="butterfly-wing-l">
+            <path d="M20 20 C13 8, 2 10, 5 20 C7 25, 14 23, 20 20Z" fill="${fillTop}" fill-opacity="0.88"/>
+            <path d="M20 21 C14 23, 8 28, 12 33 C16 34, 19 28, 20 21Z" fill="${fillBot}" fill-opacity="0.8"/>
+          </g>
+          <g class="butterfly-wing-r">
+            <path d="M20 20 C27 8, 38 10, 35 20 C33 25, 26 23, 20 20Z" fill="${fillTop}" fill-opacity="0.88"/>
+            <path d="M20 21 C26 23, 32 28, 28 33 C24 34, 21 28, 20 21Z" fill="${fillBot}" fill-opacity="0.8"/>
+          </g>
+          <line x1="20" y1="14" x2="20" y2="28" stroke="#fff6e0" stroke-width="1.3" stroke-linecap="round"/>
+        </svg>`;
+      butterfliesEl.appendChild(wrap);
+    });
+  };
+
+  renderLeftWords();
+  renderButterflies();
+
+  if (!textEl || !sparklesEl) return renderLeftWords;
 
   const renderWords = () => {
     textEl.innerHTML = '';
@@ -468,8 +559,26 @@ function setupQuoteAnimation() {
     });
   };
 
-  const renderSparkles = () => {
-    sparklesEl.innerHTML = '';
+  const renderHiddenWords = () => {
+    if (!hiddenTextEl) return;
+    hiddenTextEl.innerHTML = '';
+    const words = HIDDEN_QUOTE_TEXT.split(' ');
+    words.forEach((word, idx) => {
+      const span = document.createElement('span');
+      const clean = word.toLowerCase();
+      span.className = HIDDEN_ACCENTS.has(clean) ? 'quote-word accent' : 'quote-word';
+      span.textContent = word;
+      span.style.animationDelay = `${0.55 + idx * 0.042}s`;
+      hiddenTextEl.appendChild(span);
+      if (idx < words.length - 1) {
+        hiddenTextEl.appendChild(document.createTextNode(' '));
+      }
+    });
+  };
+
+  const populateSparkles = (targetEl) => {
+    if (!targetEl) return;
+    targetEl.innerHTML = '';
     const starPositions = [
       { top: '2%', left: '4%', size: 11, dur: 3.2, delay: 0.2 },
       { top: '-2%', left: '48%', size: 9, dur: 3.8, delay: 1.1 },
@@ -493,7 +602,7 @@ function setupQuoteAnimation() {
       star.style.setProperty('--delay', `${p.delay}s`);
       star.style.setProperty('--dx', `${((idx % 3) - 1) * 4}px`);
       star.style.setProperty('--dy', `${-4 - (idx % 3) * 3}px`);
-      sparklesEl.appendChild(star);
+      targetEl.appendChild(star);
     });
 
     const sprinkleColors = ['#fae39c', '#e2ace2', '#d86fdc', '#efe7f7'];
@@ -507,7 +616,6 @@ function setupQuoteAnimation() {
       dot.style.background = col;
       dot.style.boxShadow = `0 0 ${sz * 3}px ${col}`;
 
-      // Distribute along the outer border/halo of the quote
       const edge = i % 4;
       const pct = ((i * 29) % 94) + 3;
       if (edge === 0) {
@@ -527,20 +635,27 @@ function setupQuoteAnimation() {
       dot.style.setProperty('--dur', `${3.2 + (i % 4) * 0.7}s`);
       dot.style.setProperty('--delay', `${(i * 0.31) % 3.0}s`);
       dot.style.setProperty('--dx', `${((i % 5) - 2) * 3}px`);
-      sparklesEl.appendChild(dot);
+      targetEl.appendChild(dot);
     }
   };
 
   renderWords();
-  renderSparkles();
+  populateSparkles(sparklesEl);
+  populateSparkles(hiddenSparklesEl);
 
-  return () => {
-    renderWords();
+  return {
+    replaySideQuotes: () => {
+      renderLeftWords();
+      renderWords();
+    },
+    revealHiddenQuote: () => {
+      renderHiddenWords();
+    },
   };
 }
 
 function main() {
-  const replayQuote = setupQuoteAnimation();
+  const quoteControls = setupQuoteAnimation();
   const densityScale = getDensityScale();
   const scene = initScene();
   const renderer = initRenderer();
@@ -563,14 +678,27 @@ function main() {
   const replayBtn = document.getElementById('btn-replay');
   const scatterBtn = document.getElementById('btn-scatter');
   const scatterLabel = document.getElementById('btn-scatter-label');
+  const hiddenPromptBtn = document.getElementById('btn-hidden-msg');
 
   const syncButtons = () => {
+    const isDisassembled = controller.state === ANIM_STATES.PARTICLE_DISASSEMBLY;
+    document.body.classList.toggle('is-disassembled', isDisassembled);
+    if (!isDisassembled) {
+      document.body.classList.remove('is-hidden-revealed');
+    }
     if (!scatterLabel) return;
-    scatterLabel.textContent =
-      controller.state === ANIM_STATES.PARTICLE_DISASSEMBLY ? 'Assemble' : 'Disassemble';
+    scatterLabel.textContent = isDisassembled ? 'Assemble' : 'Disassemble';
   };
   controller.onStateChange = syncButtons;
   syncButtons();
+
+  if (hiddenPromptBtn) {
+    hiddenPromptBtn.addEventListener('click', () => {
+      if (controller.state !== ANIM_STATES.PARTICLE_DISASSEMBLY) return;
+      document.body.classList.add('is-hidden-revealed');
+      quoteControls.revealHiddenQuote();
+    });
+  }
 
   if (replayBtn) {
     replayBtn.addEventListener('click', () => {
@@ -580,7 +708,7 @@ function main() {
       });
       controls.enabled = true;
       controller.startGrowthSequence();
-      replayQuote();
+      quoteControls.replaySideQuotes();
     });
   }
 
@@ -767,7 +895,7 @@ function main() {
     if (e.key === 'r' || e.key === 'R') {
       releaseAllFlowers();
       controller.startGrowthSequence();
-      replayQuote();
+      quoteControls.replaySideQuotes();
     } else if (e.key === ' ' || e.key === 'd' || e.key === 'D') {
       e.preventDefault();
       if (controller.state === ANIM_STATES.PARTICLE_DISASSEMBLY) {
@@ -935,10 +1063,9 @@ function main() {
     bouquet.swirlRibbons.material.uniforms.uVisibility.value = auraVis;
 
     bouquet.groundRings.material.uniforms.uTime.value = elapsed;
+    bouquet.groundRings.material.uniforms.uGrowth.value = controller.rootProgress;
     bouquet.groundRings.material.uniforms.uVisibility.value =
-      THREE.MathUtils.smoothstep(controller.rootProgress, 0.25, 0.95) *
-      controller.assemblyProgress *
-      (1 - controller.disassemblyProgress);
+      controller.assemblyProgress * (1 - controller.disassemblyProgress);
 
     bouquet.driftingPetals.update(dt, elapsed, controller.pollenVisibility * auraVis);
 

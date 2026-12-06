@@ -712,7 +712,11 @@ function main() {
   const syncButtons = () => {
     const isDisassembled = controller.state === ANIM_STATES.PARTICLE_DISASSEMBLY;
     document.body.classList.toggle('is-disassembled', isDisassembled);
-    if (!isDisassembled) {
+    if (isDisassembled) {
+      document.body.classList.remove('mobile-quote-open');
+      if (mobileStarBtn) mobileStarBtn.setAttribute('aria-expanded', 'false');
+      if (mobileStarLabel) mobileStarLabel.textContent = 'Click me';
+    } else {
       document.body.classList.remove('is-hidden-revealed');
     }
     if (!scatterLabel) return;

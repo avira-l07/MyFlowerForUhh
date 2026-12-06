@@ -670,6 +670,15 @@
         pointer-events: auto;
         transform: translateY(0) scale(1);
       }
+      body.is-disassembled .quote-corner,
+      body.is-disassembled.is-hidden-revealed .quote-corner {
+        opacity: 0;
+        pointer-events: none;
+      }
+      body.is-disassembled.is-hidden-revealed .mobile-star-btn {
+        opacity: 0;
+        pointer-events: none;
+      }
       .quote-text {
         font-size: 14px;
         line-height: 1.5;

@@ -543,15 +543,17 @@ function setupQuoteAnimation() {
 
   if (!textEl || !sparklesEl) return renderLeftWords;
 
-  const renderWords = () => {
+  const renderWords = (fast = false) => {
     textEl.innerHTML = '';
     const words = QUOTE_TEXT.split(' ');
+    const baseDelay = fast ? 0.06 : 0.65;
+    const step = fast ? 0.032 : 0.068;
     words.forEach((word, idx) => {
       const span = document.createElement('span');
       const clean = word.toLowerCase();
       span.className = QUOTE_ACCENTS.has(clean) ? 'quote-word accent' : 'quote-word';
       span.textContent = word;
-      span.style.animationDelay = `${0.65 + idx * 0.068}s`;
+      span.style.animationDelay = `${baseDelay + idx * step}s`;
       textEl.appendChild(span);
       if (idx < words.length - 1) {
         textEl.appendChild(document.createTextNode(' '));
@@ -648,6 +650,9 @@ function setupQuoteAnimation() {
       renderLeftWords();
       renderWords();
     },
+    replayRightQuote: () => {
+      renderWords(true);
+    },
     revealHiddenQuote: () => {
       renderHiddenWords();
     },
@@ -679,6 +684,30 @@ function main() {
   const scatterBtn = document.getElementById('btn-scatter');
   const scatterLabel = document.getElementById('btn-scatter-label');
   const hiddenPromptBtn = document.getElementById('btn-hidden-msg');
+  const mobileStarBtn = document.getElementById('btn-mobile-star');
+  const mobileStarLabel = document.getElementById('mobile-star-label');
+  const quoteCornerEl = document.getElementById('quote-corner');
+
+  if (mobileStarBtn) {
+    const toggleMobileQuote = () => {
+      const open = document.body.classList.toggle('mobile-quote-open');
+      mobileStarBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (mobileStarLabel) {
+        mobileStarLabel.textContent = open ? 'Close' : 'Click me';
+      }
+      if (open) {
+        quoteControls.replayRightQuote();
+      }
+    };
+    mobileStarBtn.addEventListener('click', toggleMobileQuote);
+    if (quoteCornerEl) {
+      quoteCornerEl.addEventListener('click', () => {
+        if (window.innerWidth <= 960 && document.body.classList.contains('mobile-quote-open')) {
+          toggleMobileQuote();
+        }
+      });
+    }
+  }
 
   const syncButtons = () => {
     const isDisassembled = controller.state === ANIM_STATES.PARTICLE_DISASSEMBLY;

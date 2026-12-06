@@ -599,6 +599,11 @@
       font-size: 13px;
     }
 
+    /* Mobile-only top-right star trigger ("Click me") */
+    .mobile-star-btn {
+      display: none;
+    }
+
     @media (max-width: 960px) {
       .left-enchanted {
         display: none;
@@ -608,6 +613,67 @@
         left: 16px;
         font-size: 15px;
       }
+      .mobile-star-btn {
+        position: fixed;
+        top: 12px;
+        right: 14px;
+        z-index: 12;
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 13px;
+        border-radius: 999px;
+        border: 1px solid rgba(246, 214, 122, 0.58);
+        background:
+          radial-gradient(circle at 25% 50%, rgba(246, 214, 122, 0.22), transparent 65%),
+          rgba(14, 5, 22, 0.76);
+        color: #faecd0;
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-style: italic;
+        font-size: 15px;
+        letter-spacing: 0.03em;
+        cursor: pointer;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        box-shadow:
+          0 0 18px rgba(216, 111, 220, 0.35),
+          0 0 10px rgba(246, 214, 122, 0.28);
+        text-shadow: 0 0 8px rgba(246, 214, 122, 0.6);
+        animation: mobileStarPulse 2.6s ease-in-out infinite;
+      }
+      @keyframes mobileStarPulse {
+        0%, 100% { box-shadow: 0 0 14px rgba(216, 111, 220, 0.32), 0 0 8px rgba(246, 214, 122, 0.24); }
+        50% { box-shadow: 0 0 24px rgba(216, 111, 220, 0.6), 0 0 14px rgba(246, 214, 122, 0.48); }
+      }
+
+      .quote-corner {
+        top: 56px;
+        right: 14px;
+        left: 14px;
+        margin: 0 auto;
+        transform: translateY(-8px) scale(0.95);
+        width: auto;
+        max-width: min(410px, calc(100vw - 28px));
+        max-height: 76vh;
+        overflow-y: auto;
+        padding: 30px 18px 18px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.35s ease, transform 0.35s ease;
+      }
+      .quote-corner .quote-lotus {
+        top: 6px;
+      }
+      body.mobile-quote-open .quote-corner {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0) scale(1);
+      }
+      .quote-text {
+        font-size: 14px;
+        line-height: 1.5;
+      }
       .hidden-quote-card {
         padding: 22px 18px 18px;
         max-width: 92vw;
@@ -615,17 +681,6 @@
       .hidden-quote-text {
         font-size: 13.5px;
         line-height: 1.45;
-      }
-      .quote-corner {
-        top: 14px;
-        right: 14px;
-        transform: none;
-        width: min(275px, 60vw);
-        padding: 16px 14px 14px;
-      }
-      .quote-text {
-        font-size: 12px;
-        line-height: 1.42;
       }
       .garden-controls {
         right: 14px;
@@ -796,6 +851,12 @@
   </aside>
 
   <div class="just-for-you" aria-hidden="true">Just for you...</div>
+
+  <!-- Mobile-only small star button at top-right -->
+  <button class="mobile-star-btn" id="btn-mobile-star" type="button" aria-expanded="false">
+    <span class="garden-btn-icon">✦</span>
+    <span id="mobile-star-label">Click me</span>
+  </button>
 
   <!-- Small clickable prompt shown after disassembly -->
   <div class="hidden-prompt-wrap" id="hidden-prompt-wrap">
